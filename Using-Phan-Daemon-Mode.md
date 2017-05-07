@@ -30,8 +30,8 @@ The latest etsy/phan dev-master, or the 0.9.2 release or newer.
 To run the Phan server, you must have the pcntl extension installed (Requires Mac/Linux OS, and for that extension to be installed and enabled in PHP).
 It may also be possible for Windows users to run the phan server with docker using a volume (TODO: https://docs.docker.com/docker-for-windows/)
 
-Editor Integration
-==================
+Using phan_client from your Editor
+==================================
 
 Editor integration requires you to manually start the Phan server for the project you are working on.
 
@@ -45,12 +45,18 @@ path/to/phan --daemonize-tcp-port 4846 --quick
 ```
 
 
-Currently, there are examples for the following editors:
+Currently, there are clients of Daemon mode for the following editors:
 
 1. Vim: Run phan_client on save in Vim, show the results: https://github.com/etsy/phan/blob/master/plugins/vim/phansnippet.vim
-2. Emacs: Run phan_client while the file is being edited in Emacs. Depends on flycheck (Alternately, it can be configured to run only when saving a files): https://github.com/TysonAndre/flycheck-phanclient
+2. Emacs: Run phan_client while the file is being edited in Emacs. (Alternately, it can be configured to run only when saving a file):
 
-Long term, https://github.com/Microsoft/language-server-protocol may make more sense to support, starting with issue detection.
+   This depends on flycheck being installed.
+
+   See https://github.com/TysonAndre/flycheck-phanclient
+3. Other: Try to adapt an existing plugin or configuration which uses php's syntax checks (`--syntax-check`/`-l`) (`php -l [-f] path/to/file.php`) to use `phan_client` (`path/to/phan_client -l path/to/file.php`).
+   (The error message format from `./phan_client` is almost the same, and `phan_client` run and outputs PHP's syntax check before running Phan checks.)
+
+Long term, https://github.com/Microsoft/language-server-protocol seems to make more sense to support, starting with issue detection.
 
 ### Checking that the server works
 
