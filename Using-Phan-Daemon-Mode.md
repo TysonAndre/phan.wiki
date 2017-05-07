@@ -26,14 +26,46 @@ It's recommended to pass `--quick` when starting the daemon. Analysis would take
 Requirements
 ------------
 
-The latest etsy/phan dev-master, or the 0.9.2 release or newer.
+1. The latest etsy/phan dev-master, or the 0.9.2 release or newer.
+2. Unix(e.g. Mac) or Linux, to run the daemon.
 
-To run the Phan server, you must have the pcntl extension installed (Requires Mac/Linux OS, and for that extension to be installed and enabled in PHP).
+To run the Phan server, you must have the pcntl extension installed (Requires that extension to be installed and enabled in PHP).
 
-It may also be possible for Windows users to run the phan server with docker using a volume (TODO: https://docs.docker.com/docker-for-windows/)
+This doesn't work natively in Windows.
+It may be possible for Windows users to run the Phan server from inside of docker, using a volume and exposing port 4846 from the container
+(See https://docs.docker.com/docker-for-windows/)
 
 Using phan_client from an editor
 ================================
+
+Three things need to be done to use phan from an editor.
+
+1. Use an editor with Phan support, or modify a plugin or config to show Phan issues alongside of PHP syntax errors.
+2. Manually start the Phan server for the project you are working on.
+3. Configure your editor to use `phan_client`.
+
+### 1. Editors with phan support
+Currently, there are clients of Daemon mode for the following editors:
+
+1. Vim: Run phan_client on save in Vim, show the results: https://github.com/etsy/phan/blob/master/plugins/vim/phansnippet.vim
+2. Emacs: Run phan_client while the file is being edited in Emacs. (Alternately, it can be configured to run only when saving a file):
+
+   This depends on flycheck being installed.
+
+   See https://github.com/TysonAndre/flycheck-phanclient
+3. Other: Try to adapt an existing plugin or configuration which uses php's syntax checks (`--syntax-check`/`-l`) (`php -l [-f] path/to/file.php`) to use `phan_client` (`path/to/phan_client -l path/to/file.php`).
+
+   (The error message format from `./phan_client` is almost the same, and `phan_client` run and outputs PHP's syntax check before running Phan checks.)
+
+### 2. Starting the Phan server
+
+The Phan server must be manually started if you want to use it from your editor.
+
+If you're only working on one project, start it with the default client port of 4846.
+
+It must be started again if it was stopped (e.g. stopped manually, crashed, or the computer was restarted)
+
+(If you plan to work on multiple projects at the same time, choose different ports for each project, and start an instance of the daemon for each project)
 
 Editor integration requires you to manually start the Phan server for the project you are working on.
 
@@ -46,21 +78,29 @@ To start Phan with the port clients use by default (and with low latency), execu
 path/to/phan --daemonize-tcp-port 4846 --quick
 ```
 
+### 3. Using phan_client
 
-Currently, there are clients of Daemon mode for the following editors:
+By default, `phan_client` uses port 4846, so the port flag is optional for the client.
 
-1. Vim: Run phan_client on save in Vim, show the results: https://github.com/etsy/phan/blob/master/plugins/vim/phansnippet.vim
-2. Emacs: Run phan_client while the file is being edited in Emacs. (Alternately, it can be configured to run only when saving a file):
+If you plan to work on multiple PHP projects and use phan at the same time:
 
-   This depends on flycheck being installed.
+- You may need to make changes to check which project this is in before passing `--daemonize-tcp-port <portnumber>` if you plan to work on multiple PHP projects
+     
+  One way to do this is to make a copy of `phan_client` which would choose the port number based on the project path for you)
 
-   See https://github.com/TysonAndre/flycheck-phanclient
-3. Other: Try to adapt an existing plugin or configuration which uses php's syntax checks (`--syntax-check`/`-l`) (`php -l [-f] path/to/file.php`) to use `phan_client` (`path/to/phan_client -l path/to/file.php`).
-   (The error message format from `./phan_client` is almost the same, and `phan_client` run and outputs PHP's syntax check before running Phan checks.)
+  Long term, something like `$HOME/.phan_client_config` may be introduced to support that use case (mapping folders for projects to the port number)
+
+
 
 Long term, https://github.com/Microsoft/language-server-protocol seems to make more sense to support, starting with issue detection.
 
-### Checking that the server works
+#### Checking that the server works and that phan_client can query it
+
+Prerequisites:
+
+1. The project has a `.phan/config.php` file
+2. The phan daemon is started inside of the root of that project (`path/to/phan --daemonize-tcp-port 4846 --quick`)
+   (It output a message to the console saying that it is accepting connections on port 4846)
 
 ```bash
 # 1. Edit a file to include a call to an undefined function, etc. as a sanity check
@@ -70,7 +110,7 @@ Long term, https://github.com/Microsoft/language-server-protocol seems to make m
 # 2. You should see it emit errors, in a format similar to the format `php -l` uses
 # 3. Undo changes to the file, run phan again
 ./phan_client --verbose path/to/file/in_project.php
-# 4. The errors should have disappeared.
+# 4. The errors should not exist in the second run.
 # 5. Try out one of the editor plugins
 ```
 
