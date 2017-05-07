@@ -5,7 +5,8 @@ Description
 -----------
 
 Daemon mode was first introduced in https://github.com/etsy/phan/pull/563
-This can be used from your editor or IDE to detect all of phan's issue types on a single file (undefined methods, variables) with extremely low latency.
+
+The client (`./phan_client -l path/to/file.php`) can be used from your editor or IDE to detect all of Phan's issue types on a single file (undefined methods, variables) with extremely low latency.
 This is useful on codebases with hundreds or thousands of PHP files.
 
 There are two components:
@@ -30,13 +31,13 @@ Editor integration currently requires you to manually start the phan server for 
 Currently, there are examples for the following editors:
 
 1. Vim: Run phan_client on save in Vim, show the results: https://github.com/etsy/phan/blob/master/plugins/vim/phansnippet.vim
-2. Emacs: Run phan_client while the file is being edited in Emacs. Depends on flycheck (Alternately, do it only when saving a files): https://github.com/TysonAndre/flycheck-phanclient
+2. Emacs: Run phan_client while the file is being edited in Emacs. Depends on flycheck (Alternately, it can be configured to run only when saving a files): https://github.com/TysonAndre/flycheck-phanclient
 
 Long term, https://github.com/Microsoft/language-server-protocol may be supported alongside this or instead of this, starting with issue detection.
 
 ### Checking that the server works
 
-```
+```bash
 # 1. Edit a file to include a call to an undefined function, etc. as a sanity check
 # Invoke phan (`./phan_client` or `php ./phan_client`)
 ./phan_client --verbose path/to/file/in_project.php
