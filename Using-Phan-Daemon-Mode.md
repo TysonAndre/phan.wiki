@@ -10,7 +10,7 @@ Daemon mode was first introduced to Phan in https://github.com/etsy/phan/pull/56
 
 There are two components:
 
-1. The Phan daemon server (`./phan --daemonize-tcp-port 4846 --quick`) which responds to TCP requests.
+1. The Phan daemon (i.e. server) (`./phan --daemonize-tcp-port 4846 --quick`) which responds to TCP requests.
 
    The basic way that it works is that it pauses at the parse phase, and then runs the analysis phase on only a single file (or small list of files).
 
@@ -32,17 +32,18 @@ Requirements
 1. The latest etsy/phan dev-master, or the 0.9.2 release or newer.
 2. Unix(e.g. Mac) or Linux, to run the daemon.
 
-To run the Phan server, you must have the pcntl extension installed (Requires that extension to be installed and enabled in PHP).
+To run the Phan daemon, you must have the pcntl extension installed (Requires that extension to be installed and enabled in PHP).
 
-This doesn't work natively in Windows.
-It may be possible for Windows users to run the Phan server from inside of docker, using a volume and exposing port 4846 from the container
-(See https://docs.docker.com/docker-for-windows/)
+This doesn't work natively in Windows, due to the dependency on pcntl.
+
+- It may be possible for Windows users to run the Phan daemon from inside of docker, using a volume and exposing port 4846 from the container (May also need to change the daemon code to listen for connections on all interfaces instead of 127.0.0.1 (localhost))
+  (See https://docs.docker.com/docker-for-windows/)
 
 Recommendations for performance
 -------------------------------
 
 If Phan daemon mode is noticeably slow, then make sure that you're following all of the recommendations for performance.
-The Phan daemon will warn on startup if you're using xdebug or using PHP compiled with `--enable-debug` (If it doesn't warn, nothing needs to change)
+The Phan daemon will warn on startup if you're using xdebug or using PHP compiled with `--enable-debug` (If it doesn't warn, those settings are fine)
 
 1. Start the daemon with `--quick`, optionally disable any plugins.
    
@@ -50,12 +51,15 @@ The Phan daemon will warn on startup if you're using xdebug or using PHP compile
 2. Don't use xdebug when starting the daemon. If you have xdebug enabled, then disable it (or provide a path to an alternate php.ini with xdebug disabled)
    (Client requests would take about 10 times as long)
 3. Don't use PHP compiled with `--enable-debug`. If php was compiled with `--enable-debug`, client requests would take about 2 times as long.
-   (Install a different, non-debug version of PHP, and start the phan server using the non-debug version of PHP)
+   (Install a different, non-debug version of PHP, and start the Phan daemon using the non-debug version of PHP)
 
    Note: If a different PHP installation is used, you may want to install and enable the same extensions in order for Phan to not warn you about the extensions' classes and functions being undefined.
-4. Make sure that the phan config only includes direct dependencies of your project from `vendor/`,
-   and not indirect ones. Exclude test, documentation, and example folders in `vendor/` using `exclude_file_regex`.
-   (The Phan daemon has to scan all of the directories and files in the parse list, to check for file modifications before analyzing. This takes a large fraction of the time for a request.)
+4. Make sure that the Phan config only includes direct dependencies of your project from `vendor/`,
+   and skips indirect dependencies.
+   (i.e. the folders which contain declarations of classes used in analyzed code and phpdoc of analyzed code. The full analysis would warn you if any of those classes were removed, via a PhanUndeclaredClass issue)
+
+   Exclude test, documentation, and example folders in `vendor/` using `exclude_file_regex`.
+   (The Phan daemon has to scan all of the directories and files in the parse list, to check for file modifications before analyzing. Re-parsing files takes a large fraction of the time for a request.)
 
 Using phan_client from an editor
 ================================
@@ -63,7 +67,7 @@ Using phan_client from an editor
 Three things need to be done to use the Phan client from an editor.
 
 1. Use an editor with Phan support, or modify a plugin or config to show Phan issues alongside of PHP syntax errors.
-2. Manually start the Phan server for the project you are working on.
+2. Manually start the Phan daemon for the project you are working on.
 3. Verify that `phan_client` is working properly.
 
 ### 1. Editors with phan support
@@ -77,11 +81,11 @@ Currently, there are clients of Daemon mode for the following editors:
    See https://github.com/TysonAndre/flycheck-phanclient
 3. Other: Try to adapt an existing plugin or configuration which uses php's syntax checks (`--syntax-check`/`-l`) (e.g. `php -l [-f] path/to/file.php`) to use `phan_client` (`path/to/phan_client -l path/to/file.php`).
 
-   (The error message format from `./phan_client` is almost the same, and `phan_client` run and outputs PHP's syntax check before running Phan checks.)
+   (The error message format from `./phan_client` is almost the same, and `phan_client` run and outputs PHP's syntax check before requesting the Phan analysis results.)
 
-### 2. Starting the Phan server
+### 2. Starting the Phan daemon
 
-The Phan server must be manually started if you want to use it from your editor.
+The Phan daemon must be manually started if you want to use it from your editor.
 
 If you're only working on one project, start it with the default client port of 4846.
 
@@ -89,7 +93,7 @@ It must be started again if it was stopped (e.g. stopped manually, crashed, or t
 
 (If you plan to work on multiple projects at the same time, choose different ports for each project, and start an instance of the daemon for each project)
 
-Editor integration requires you to manually start the Phan server for the project you are working on.
+Editor integration requires you to manually start the Phan daemon for the project you are working on.
 
 To start Phan with the port clients use by default (and with low latency), execute the following command from the root of the directory being analyzed:
 
@@ -139,7 +143,7 @@ Prerequisites:
 ### Known bugs and limitations
 
 Occasionally, daemon mode will lose track of definitions for classes/methods, e.g. when switching between git checkouts.
-In that case, stop the phan server and start it again.
+In that case, stop the phan daemon and start it again.
 
 The Phan config won't be reloaded if it changes.
 
