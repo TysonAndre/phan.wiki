@@ -4,17 +4,20 @@ Introduction
 Description
 -----------
 
-Daemon mode was first introduced to Phan in https://github.com/etsy/phan/pull/563
+Daemon mode lets you use Phan from your editor or IDE to detect Phan issues on a single file, with much lower latency (< 0.1 seconds). This is useful on large codebases with hundreds or thousands of PHP files, where the full analysis would take minutes to run.
 
-The client (`./phan_client -l path/to/file.php`) can be used from your editor or IDE to detect Phan issues on a single file (undefined methods, variables) **with low latency** (< 0.1 seconds).
-This is useful on large codebases with hundreds or thousands of PHP files, where the full analysis may take minutes to run.
+Daemon mode was first introduced to Phan in https://github.com/etsy/phan/pull/563
 
 There are two components:
 
-1. A daemon server (`./phan --daemonize-tcp-port 4846 --quick`) which responds to requests. The basic idea is that it pauses at the parse phase, and then runs the analysis phase on only a single file (or small list of files).
+1. The Phan daemon server (`./phan --daemonize-tcp-port 4846 --quick`) which responds to TCP requests.
 
-   It accepts requests over TCP, re-parses files to get the new class/method/function/constant/property definitions when the code base changes, and then forks a new process which will analyze the requested file(s) and send the response.
-2. A client (`./phan_client`), which simply queries the server (over TCP) to quickly get Phan's analysis result for a single file.
+   The basic way that it works is that it pauses at the parse phase, and then runs the analysis phase on only a single file (or small list of files).
+
+   It accepts requests over TCP, then scans and re-parses files to get the new class/method/function/constant/property definitions when the code base changes, and then forks a new process which will analyze the requested file(s) and send the response.
+2. The Phan client (`./phan_client`), which queries the server (over TCP) to quickly get Phan's analysis result for a single file.
+
+   (Or outputs errors without querying the server, if the file does not exist or has PHP syntax errors)
 
 Configuration
 -------------
@@ -35,14 +38,33 @@ This doesn't work natively in Windows.
 It may be possible for Windows users to run the Phan server from inside of docker, using a volume and exposing port 4846 from the container
 (See https://docs.docker.com/docker-for-windows/)
 
+Recommendations for performance
+-------------------------------
+
+If Phan daemon mode is noticeably slow, then make sure that you're following all of the recommendations for performance.
+The Phan daemon will warn on startup if you're using xdebug or using PHP compiled with `--enable-debug` (If it doesn't warn, nothing needs to change)
+
+1. Start the daemon with `--quick`, optionally disable any plugins.
+   
+   In non-quick mode, methods and classes from other files would also be analyzed, making the request take several times longer.
+2. Don't use xdebug when starting the daemon. If you have xdebug enabled, then disable it (or provide a path to an alternate php.ini with xdebug disabled)
+   (Client requests would take about 10 times as long)
+3. Don't use PHP compiled with `--enable-debug`. then client requests would take about 2 times as long.
+   (Install a different, non-debug version of PHP, and start the phan server using the non-debug version of PHP)
+
+   Note: You may want to install and enable the same extensions in order for Phan to not warn you about the extensions' classes and functions being undefined.
+4. Make sure that the phan config only includes direct dependencies of your project from `vendor/`,
+   and not indirect ones. Exclude test, documentation, and example folders in `vendor/` using `exclude_file_regex`.
+   (The Phan daemon has to scan all of the directories and files in the parse list, to check for modifications)
+
 Using phan_client from an editor
 ================================
 
-Three things need to be done to use phan from an editor.
+Three things need to be done to use the Phan client from an editor.
 
 1. Use an editor with Phan support, or modify a plugin or config to show Phan issues alongside of PHP syntax errors.
 2. Manually start the Phan server for the project you are working on.
-3. Configure your editor to use `phan_client`.
+3. Verify that `phan_client` is working properly.
 
 ### 1. Editors with phan support
 Currently, there are clients of Daemon mode for the following editors:
@@ -53,7 +75,7 @@ Currently, there are clients of Daemon mode for the following editors:
    This depends on flycheck being installed.
 
    See https://github.com/TysonAndre/flycheck-phanclient
-3. Other: Try to adapt an existing plugin or configuration which uses php's syntax checks (`--syntax-check`/`-l`) (`php -l [-f] path/to/file.php`) to use `phan_client` (`path/to/phan_client -l path/to/file.php`).
+3. Other: Try to adapt an existing plugin or configuration which uses php's syntax checks (`--syntax-check`/`-l`) (e.g. `php -l [-f] path/to/file.php`) to use `phan_client` (`path/to/phan_client -l path/to/file.php`).
 
    (The error message format from `./phan_client` is almost the same, and `phan_client` run and outputs PHP's syntax check before running Phan checks.)
 
