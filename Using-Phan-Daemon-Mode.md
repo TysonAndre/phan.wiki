@@ -6,7 +6,7 @@ Description
 
 Daemon mode was first introduced to Phan in https://github.com/etsy/phan/pull/563
 
-The client (`./phan_client -l path/to/file.php`) can be used from your editor or IDE to detect all of Phan's issue types on a single file (undefined methods, variables) **with low latency** (< 0.1 seconds).
+The client (`./phan_client -l path/to/file.php`) can be used from your editor or IDE to detect Phan issues on a single file (undefined methods, variables) **with low latency** (< 0.1 seconds).
 This is useful on large codebases with hundreds or thousands of PHP files, where the full analysis may take minutes to run.
 
 There are two components:
@@ -79,10 +79,13 @@ Long term, https://github.com/Microsoft/language-server-protocol seems to make m
 Occasionally, daemon mode will lose track of definitions for classes/methods, e.g. when switching between git checkouts.
 In that case, stop the phan server and start it again.
 
-The Phan config isn't reloaded yet if it changes.
+The Phan config won't be reloaded if it changes.
 
 ### FAQ
 
-**Why use pcntl and forked processes for the daemon?**: Phan is under development, and the data representation it uses is frequently modified (and there is some caching done by the analysis mode, which would be hard to undo). This approach has the best chance of working, without impacting (or being impacted by) the development of Phan's default (full codebase analysis).
+**Why use pcntl and forked processes for the daemon?**:
+Phan is under development, and the data representation it uses is frequently modified.
+There is some caching done by the analysis mode, which would be hard to undo, and take a lot of time).
+This approach has the best chance of working, without interfering with (or being accidentally broken by) the development of Phan's analysis implementation.
 
 This is similar to the reason why the sqlite3 database is no longer included.
