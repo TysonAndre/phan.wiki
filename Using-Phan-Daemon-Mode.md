@@ -27,11 +27,13 @@ Requirements
 ------------
 
 The latest etsy/phan dev-master, or the 0.9.2 release or newer.
+
 To run the Phan server, you must have the pcntl extension installed (Requires Mac/Linux OS, and for that extension to be installed and enabled in PHP).
+
 It may also be possible for Windows users to run the phan server with docker using a volume (TODO: https://docs.docker.com/docker-for-windows/)
 
-Using phan_client from your Editor
-==================================
+Using phan_client from an editor
+================================
 
 Editor integration requires you to manually start the Phan server for the project you are working on.
 
