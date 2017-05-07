@@ -4,15 +4,24 @@ Introduction
 Description
 -----------
 
-Daemon mode was first introduced in https://github.com/etsy/phan/pull/563
+Daemon mode was first introduced to Phan in https://github.com/etsy/phan/pull/563
 
-The client (`./phan_client -l path/to/file.php`) can be used from your editor or IDE to detect all of Phan's issue types on a single file (undefined methods, variables) with extremely low latency.
-This is useful on codebases with hundreds or thousands of PHP files.
+The client (`./phan_client -l path/to/file.php`) can be used from your editor or IDE to detect all of Phan's issue types on a single file (undefined methods, variables) **with low latency** (< 0.1 seconds).
+This is useful on large codebases with hundreds or thousands of PHP files, where the full analysis may take minutes to run.
 
 There are two components:
 
-1. A daemon server (`./phan --daemonize-tcp-port 4846 --quick`), where the main process pauses at the parse phase. It accepts requests, and re-parses files to get the new class/method/function/constant/property definitions when the code base changes.
-2. A client (`./phan_client`), which simply queries the server for what Phan's analysis would be for a single file.
+1. A daemon server (`./phan --daemonize-tcp-port 4846 --quick`) which responds to requests. The basic idea is that it pauses at the parse phase, and then runs the analysis phase on only a single file (or small list of files).
+
+   It accepts requests over TCP, re-parses files to get the new class/method/function/constant/property definitions when the code base changes, and then forks a new process which will analyze the requested file(s) and send the response.
+2. A client (`./phan_client`), which simply queries the server (over TCP) to quickly get Phan's analysis result for a single file.
+
+Configuration
+-------------
+
+The same .phan/config.php works for the daemon mode.
+
+It's recommended to pass `--quick` when starting the daemon. Analysis would take longer if Phan also analyzes the functions/methods that are called by the file(s) being analyzed.
 
 Requirements
 ------------
@@ -24,8 +33,16 @@ It may also be possible for Windows users to run the phan server with docker usi
 Editor Integration
 ==================
 
-Editor integration currently requires you to manually start the phan server for the project you are working on. To start phan with the default port and with low latency, execute the following command.
-`./phan --daemonize-tcp-port 4846 --quick`
+Editor integration requires you to manually start the Phan server for the project you are working on.
+
+To start Phan with the port clients use by default (and with low latency), execute the following command from the root of the directory being analyzed:
+
+```bash
+# e.g. vendor/bin/phan if it's installed as a project dependency.
+# Note: you may want to install Phan into a separate directory from the PHP projects you will be working on,
+# to avoid accidentally modifying or deleting files while it is running.
+path/to/phan --daemonize-tcp-port 4846 --quick
+```
 
 
 Currently, there are examples for the following editors:
@@ -33,13 +50,14 @@ Currently, there are examples for the following editors:
 1. Vim: Run phan_client on save in Vim, show the results: https://github.com/etsy/phan/blob/master/plugins/vim/phansnippet.vim
 2. Emacs: Run phan_client while the file is being edited in Emacs. Depends on flycheck (Alternately, it can be configured to run only when saving a files): https://github.com/TysonAndre/flycheck-phanclient
 
-Long term, https://github.com/Microsoft/language-server-protocol may be supported alongside this or instead of this, starting with issue detection.
+Long term, https://github.com/Microsoft/language-server-protocol may make more sense to support, starting with issue detection.
 
 ### Checking that the server works
 
 ```bash
 # 1. Edit a file to include a call to an undefined function, etc. as a sanity check
-# Invoke phan (`./phan_client` or `php ./phan_client`)
+# Invoke phan (`./phan_client` or `php ./phan_client`) with a relative or absolute path to the file being analyzed.
+# NOTE: This must be a file which is in the phan config's list of files/directories to analyze
 ./phan_client --verbose path/to/file/in_project.php
 # 2. You should see it emit errors, in a format similar to the format `php -l` uses
 # 3. Undo changes to the file, run phan again
@@ -47,3 +65,16 @@ Long term, https://github.com/Microsoft/language-server-protocol may be supporte
 # 4. The errors should have disappeared.
 # 5. Try out one of the editor plugins
 ```
+
+### Known bugs and limitations
+
+Occasionally, daemon mode will lose track of definitions for classes/methods, e.g. when switching between git checkouts.
+In that case, stop the phan server and start it again.
+
+The Phan config isn't reloaded yet if it changes.
+
+### FAQ
+
+**Why use pcntl and forked processes for the daemon?**: Phan is under development, and the data representation it uses is frequently modified (and there is some caching done by the analysis mode, which would be hard to undo). This approach has the best chance of working, without impacting (or being impacted by) the development of Phan's default (full codebase analysis).
+
+This is similar to the reason why the sqlite3 database is no longer included.
