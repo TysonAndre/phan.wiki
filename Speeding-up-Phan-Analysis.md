@@ -6,7 +6,7 @@ This article contains advice on how to speed up Phan analysis steps.
 
 3. [Reduce the number of files phan parses.](#3-reduce-the-number-of-files-phan-parses) Phan ignores any autoloading configuration that is set up. It unconditionally parses all files and directories listed in the parsed file and directory list.
 
-4. [Run Phan analysis with multiple processes](#4-run-phan-with-multiple-processes)
+4. [Start Using Multiple Processes for Phan Analysis](#4-start-using-multiple-processes-for-phan-analysis)
 
 5. [Run Phan only on the files you changed](#5-run-phan-only-on-the-files-you-changed) (Daemon mode or --include-analysis-file-list)
 
@@ -103,12 +103,12 @@ Then it would be faster to change it to the below (may require some tweaking):
     'exclude_file_regex' => '@^(vendor|path/to/NonComposerThirdPartyProjects)/.*/(tests|Tests|doc|examples)/@',
 ```
 
-### 4. Run Phan With Multiple Processes
+### 4. Start Using Multiple Processes for Phan Analysis
 
 The analysis phase generally takes much longer than the parse phase.
 Note that this will significantly increase the total amount of memory Phan will use (Watch the memory usage with a tool such as `htop` (unix/linux)).
 
-If you're planning to start using multiple processes and haven't done so before, it's a good idea to read [[Different Issue Sets On Different Numbers of CPUs]]
+If you're planning to start using multiple processes and haven't done so before, it's a good idea to read [[Different Issue Sets On Different Numbers of CPUs]] and [what to do about different issue sets](https://github.com/etsy/phan/wiki/Different-Issue-Sets-On-Different-Numbers-of-CPUs#what-to-do-about-it)
 
 ### 5. Run Phan Only on the Files you Changed
 
