@@ -1,23 +1,26 @@
-This article contains advice on how to speed up Phan analysis steps.
+The following suggestions may help speed up Phan analysis on your project:
 
-1. [Make sure nothing is slowing down the PHP interpreter](#1-php-configuration-options) (e.g. xdebug)
+1. [Make sure nothing is slowing down the PHP interpreter.](#1-php-configuration-options) (e.g. xdebug)
 
 2. [Avoid using known slow Phan configuration operations for CI for large projects](#2-avoid-using-slow-phan-configuration-options) (and projects with large vendor directories). You can periodically run dead code checks, etc. manually.
 
-3. [Reduce the number of files phan parses.](#3-reduce-the-number-of-files-phan-parses) Phan ignores any autoloading configuration that is set up. It unconditionally parses all files and directories listed in the parsed file and directory list.
+3. [Reduce the number of files phan parses.](#3-reduce-the-number-of-files-phan-parses) Phan ignores any PHP autoloading configuration that is set up. It unconditionally parses all files and directories listed in the parsed file and directory list.
 
-4. [Start Using Multiple Processes for Phan Analysis](#4-start-using-multiple-processes-for-phan-analysis)
+4. [Start using multiple processes for Phan analysis.](#4-start-using-multiple-processes-for-phan-analysis)
 
-5. [Run Phan only on the files you changed](#5-run-phan-only-on-the-files-you-changed) (Daemon mode or --include-analysis-file-list)
+5. [Run Phan only on the files you changed](#5-run-phan-only-on-the-files-you-changed) (Daemon mode or --include-analysis-file-list). This may be useful during local development, but not for Continuous Integration.
 
-6. [Run the latest release of Phan](#6-run-the-latest-release-of-phan)
+6. [Run the latest release of Phan.](#6-run-the-latest-release-of-phan)
 
 ## 1. PHP Interpreter Configuration Settings
 
 1. Disable xdebug before running Phan (Phan runs around 5 times slower with xdebug enabled)
+
    The output of `php -m` will mention xdebug if xdebug is still enabled.
-   This can be done in various ways, e.g. by setting the environment variable `PHPRC` to a folder containing a php.ini without xdebug.
-   (XDebug is only suggested if you're investigating a crash, test failure in Phan's test suite, or an uncaught error in Phan, and shouldn't be used in normal usage.)
+
+   Xdebug may be disabled in in various ways, e.g. by setting the environment variable `PHPRC` to the absolute path to a folder containing a copy of php.ini without xdebug.
+
+   (XDebug is only suggested if you're investigating a crash, or a test failure in Phan's test suite, or an uncaught error in Phan, and shouldn't be used in normal usage.)
 2. Run `php --version`. Normally, you should see (NTS), not (ZTS DEBUG) or (NTS DEBUG), but if you build PHP yourself (e.g. for PECL module development), the version you're currently using may have been built with `--enable-debug` (DEBUG).
    php built with `--enable-debug` (DEBUG) is around 2 times slower.
    
@@ -49,10 +52,11 @@ These configuration options should be changed to the below values in your projec
     'dead_code_detection' => false,
 ```
 
-### 3. Reduce the Number of Files Phan Parses.
+### 3. Reduce the Number of Files Phan Parses
 
 Phan currently ignores any autoloading configuration that is set up for your project.
 It assumes that the files will be autoloaded correctly, and will unconditionally parses all files and directories listed in the parsed file and directory list (except for the excluded ones).
+
 
 For example, if your project's .phan/config have config options similar to the below settings:
 
@@ -110,7 +114,7 @@ Note that this will significantly increase the total amount of memory Phan will 
 
 If you're planning to start using multiple processes and haven't done so before, it's a good idea to read [[Different Issue Sets On Different Numbers of CPUs]] and [what to do about different issue sets](https://github.com/etsy/phan/wiki/Different-Issue-Sets-On-Different-Numbers-of-CPUs#what-to-do-about-it)
 
-### 5. Run Phan Only on the Files you Changed
+### 5. Run Phan Only on the Files You Changed
 
 This will be less accurate, but much faster (Won't be able to infer types of unspecified parameters from calls made from outside of the function).
 
