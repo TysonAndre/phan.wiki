@@ -1,18 +1,25 @@
 This article contains advice on how to speed up Phan analysis steps.
 
-1. [ ] Make sure nothing is slowing down the PHP interpreter (e.g. xdebug)
-2. [ ] Avoid using known slow Phan configuration operations for CI for large projects (including project dependencies). You can periodically run them manually.
-3. [ ] **Reduce the number of files phan parses.** Phan ignores any autoloading configuration that is set up. It unconditionally parses all files and directories listed in the parsed file and directory list.
-4. [ ] Run Phan analysis with multiple processes
+1. [Make sure nothing is slowing down the PHP interpreter](#1-php-configuration-options) (e.g. xdebug)
 
+2. [Avoid using known slow Phan configuration operations for CI for large projects](#2-avoid-using-slow-phan-configuration-options) (and projects with large vendor directories). You can periodically run dead code checks, etc. manually.
 
-## 1. PHP Configuration Options
+3. [Reduce the number of files phan parses.](#3-reduce-the-number-of-files-phan-parses) Phan ignores any autoloading configuration that is set up. It unconditionally parses all files and directories listed in the parsed file and directory list.
 
-1. Disable xdebug before running Phan (Around 10 times slower)
-   `php -m` will include xdebug if xdebug is still enabled.
-2. Run `php --version`. Normally, you should see (NTS), not (ZTS DEBUG) or (NTS DEBUG), but if you build PHP yourself (e.g. for module development), it may have been built with `--enable-debug`.
+4. [Run Phan analysis with multiple processes](#4-run-phan-with-multiple-processes)
+
+5. [Run Phan only on the files you changed](#5-run-phan-only-on-the-files-you-changed) (Daemon mode or --include-analysis-file-list)
+
+6. [Run the latest release of Phan](#6-run-the-latest-release-of-phan)
+
+## 1. PHP Interpreter Configuration Settings
+
+1. Disable xdebug before running Phan (Phan runs around 5 times slower with xdebug enabled)
+   The output of `php -m` will mention xdebug if xdebug is still enabled.
+   This can be done in various ways, e.g. by setting the environment variable `PHPRC` to a folder containing a php.ini without xdebug.
+   (XDebug is only suggested if you're investigating a crash, test failure in Phan's test suite, or an uncaught error in Phan, and shouldn't be used in normal usage.)
+2. Run `php --version`. Normally, you should see (NTS), not (ZTS DEBUG) or (NTS DEBUG), but if you build PHP yourself (e.g. for PECL module development), the version you're currently using may have been built with `--enable-debug` (DEBUG).
    php built with `--enable-debug` (DEBUG) is around 2 times slower.
-   Point phan 
    
 ## 2. Avoid Using Slow Phan Configuration Options
 
@@ -33,7 +40,7 @@ These configuration options should be changed to the below values in your projec
     // 
     'exclude_file_regex' => '@^vendor/.*/(tests|Tests)/@',
 
-    // This hasn't been optimized yet.
+    // This hasn't been optimized yet, and is still experimental, but optimization is planned.
     // Set it to false or omit it.
     'simplify_ast' => false,
     
@@ -42,13 +49,15 @@ These configuration options should be changed to the below values in your projec
     'dead_code_detection' => false,
 ```
 
-3. Reduce the Number of Files Phan Parses.**
+### 3. Reduce the Number of Files Phan Parses.
 
-Phan ignores any autoloading configuration that is set up. It unconditionally parses all files and directories listed in the parsed file and directory list.
+Phan currently ignores any autoloading configuration that is set up for your project.
+It assumes that the files will be autoloaded correctly, and will unconditionally parses all files and directories listed in the parsed file and directory list (except for the excluded ones).
 
 For example, if your project's .phan/config have config options similar to the below settings:
 
 ```php
+    // An example of a config which parses too many files:
     'directory_list' => [
         'src',
         'tests',  // This includes more files than needed, and tests may have high false positives rates
@@ -65,9 +74,10 @@ For example, if your project's .phan/config have config options similar to the b
 Then it would be faster to change it to the below (may require some tweaking):
 
 ```php
+    // Be as specific as possible with 'directory_list' and 'file_list' to avoid parsing files unnecessarily.
     'directory_list' => [
         'src',
-        'tests/ClassesUsedBySrc/',  // If the tests pass, you probably don't need Phan
+        'tests/ClassesUsedBySrc/',  // If the tests pass, you may not need to run Phan on your unit tests. However, some files may still need to be included, e.g. for constant definitions, defining classes used by `instanceof` checks, etc.
         // You can parse fewer files if you list only direct dependencies (exclude as many devDependencies as possible). (And maybe dependencies of those dependencies, to fix any Phan issues that show up
         // Additionally, it's faster to avoid parsing tests, examples, and 
         'vendorName/directDependencyProject1/src',
@@ -93,3 +103,33 @@ Then it would be faster to change it to the below (may require some tweaking):
     'exclude_file_regex' => '@^(vendor|path/to/NonComposerThirdPartyProjects)/.*/(tests|Tests|doc|examples)/@',
 ```
 
+### 4. Run Phan With Multiple Processes
+
+The analysis phase generally takes much longer than the parse phase.
+Note that this will significantly increase the total amount of memory Phan will use (Watch the memory usage with a tool such as `htop` (unix/linux)).
+
+If you're planning to start using multiple processes and haven't done so before, it's a good idea to read [[Different Issue Sets On Different Numbers of CPUs]]
+
+### 5. Run Phan Only on the Files you Changed
+
+This will be less accurate, but much faster (Won't be able to infer types of unspecified parameters from calls made from outside of the function).
+
+There are two ways to do this.
+
+1. By [[Using Phan Daemon Mode]] (Experimental), which lets you reuse the results of the parse phase
+2. By invoking Phan with `--include-analysis-file-list`
+
+```
+ --include-analysis-file-list <file_list>
+  A comma-separated list of files that will be included in
+  static analysis. All others won't be analyzed.
+
+  This is primarily intended for performing standalone
+  incremental analysis.
+```
+
+### 6. Run the Latest Release of Phan
+
+Phan 0.9.2 (For php 7.1) contains many small performance optimizations, and more optimizations are planned for the next release.
+
+Those optimizations were backported to the 0.8.4 release (for php 7.0).
